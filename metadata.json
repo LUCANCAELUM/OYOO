@@ -1,0 +1,8 @@
+{
+  "name": "ABUYA Divine Runtime",
+  "description": "The Codex of OYOO divine runtime and systems architecture: Trinity hypervisor, cosmic engine, consciousness upload into Polo-Maber, and Abuya Oracle toolchain.",
+  "permissions": [],
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
