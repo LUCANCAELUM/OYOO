@@ -1,8 +1,7 @@
 # ABUYA Divine Runtime — *The Codex of OYOO*, as running code
 
 A Python implementation of the theological and systems architecture described in
-**"The Codex of OYOO — ABUYA Theological & Systems Architecture"** and the companion
-cosmology video: the Supreme Sovereign **OYOO**, the three-person Trinity
+**"The Codex of OYOO — ABUYA Theological & Systems Architecture"** and the the Supreme Sovereign **OYOO**, the three-person Trinity
 (**Callidus**, **Teko-Chwech**, **Aetherion-Piny**), the **Ten Directives**, the
 **cosmic engine**, the sacred rites, the **`abuya-oracle`** toolchain, and the
 **consciousness-upload protocol (Idho mar Chuny)** into **Polo-Maber**.
