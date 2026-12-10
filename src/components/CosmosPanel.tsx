@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Play, Pause, Sparkles, RotateCcw, Eye, Cpu, Radio, Volume2, VolumeX, Box, Grid } from "lucide-react";
 import { OYOO } from "../oyoo/oyoo";
 import { Node } from "../oyoo/cosmos";
-import { CosmicAudioSynth } from "../oyoo/audioSynth";
+import { CosmicAudioSynth, HARMONIC_PRESETS, HarmonicPresetId } from "../oyoo/audioSynth";
 import { CosmicField3D } from "./CosmicField3D";
 import { TelemetryChartD3, TelemetryPoint } from "./TelemetryChartD3";
 
@@ -23,7 +23,12 @@ export const CosmosPanel: React.FC<CosmosPanelProps> = ({ oyoo }) => {
   const [telemetryHistory, setTelemetryHistory] = useState<TelemetryPoint[]>([]);
   const [, setTickCounter] = useState(0);
   const [audioEnabled, setAudioEnabled] = useState(false);
+  const [activePreset, setActivePreset] = useState<HarmonicPresetId>("codex_144");
   const [baseHz, setBaseHz] = useState(144);
+  const [ratio2, setRatio2] = useState(1.5);
+  const [ratio3, setRatio3] = useState(2.0);
+  const [lfoHz, setLfoHz] = useState(0.18);
+  const [resonanceQ, setResonanceQ] = useState(1.8);
   const [volume, setVolume] = useState(0.18);
 
   if (!synthRef.current) {
@@ -418,51 +423,150 @@ export const CosmosPanel: React.FC<CosmosPanelProps> = ({ oyoo }) => {
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="text-slate-400">Fundamental</span>
-            <div className="flex gap-1">
-              {[144, 216, 432, 528].map((hz) => (
+          <div className="space-y-1.5 text-xs">
+            <div className="flex justify-between text-slate-400">
+              <span>Harmonic Presets</span>
+              <span className="font-mono-code text-amber-300">{baseHz} Hz</span>
+            </div>
+            <div className="grid grid-cols-5 gap-1">
+              {HARMONIC_PRESETS.map((preset) => (
                 <button
-                  key={hz}
+                  key={preset.id}
+                  title={preset.subtitle}
                   onClick={() => {
-                    setBaseHz(hz);
-                    synthRef.current?.setBaseFrequency(hz);
+                    setActivePreset(preset.id);
+                    setBaseHz(preset.baseHz);
+                    setRatio2(preset.ratio2);
+                    setRatio3(preset.ratio3);
+                    setLfoHz(preset.lfoHz);
+                    setResonanceQ(preset.resonanceQ);
+                    synthRef.current?.applyPreset(preset);
                   }}
-                  className={`px-2 py-1 rounded border font-mono-code ${
-                    baseHz === hz
+                  className={`px-1.5 py-1.5 rounded border font-mono-code text-[11px] transition ${
+                    activePreset === preset.id && baseHz === preset.baseHz
                       ? "bg-amber-500/20 border-amber-500/40 text-amber-300"
                       : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200"
                   }`}
                 >
-                  {hz}Hz
+                  {preset.label}
                 </button>
               ))}
             </div>
           </div>
 
-          <div>
-            <div className="flex justify-between text-xs mb-1">
-              <span className="text-slate-400">Synth Gain</span>
-              <span className="font-mono-code text-slate-300">{Math.round(volume * 100)}%</span>
+          <div className="space-y-2.5 pt-1 border-t border-slate-800/80">
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <span className="text-slate-400">Fine Tune Fundamental</span>
+                <span className="font-mono-code text-slate-200">{baseHz} Hz</span>
+              </div>
+              <input
+                type="range"
+                min={60}
+                max={640}
+                step={1}
+                value={baseHz}
+                onChange={(e) => {
+                  const hz = Number(e.target.value);
+                  setBaseHz(hz);
+                  synthRef.current?.setBaseFrequency(hz);
+                }}
+                className="w-full accent-amber-400"
+              />
             </div>
-            <input
-              type="range"
-              min={0}
-              max={0.5}
-              step={0.01}
-              value={volume}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                setVolume(v);
-                synthRef.current?.setVolume(v);
-              }}
-              className="w-full accent-amber-400"
-            />
+
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="text-slate-400">Interval Tuning</span>
+              <div className="flex gap-1">
+                {[
+                  { label: "Fifth", r2: 1.5, r3: 2.0 },
+                  { label: "Fourth", r2: 1.333, r3: 2.0 },
+                  { label: "Triad", r2: 1.25, r3: 1.5 },
+                ].map((iv) => (
+                  <button
+                    key={iv.label}
+                    onClick={() => {
+                      setRatio2(iv.r2);
+                      setRatio3(iv.r3);
+                      synthRef.current?.setHarmonicRatios(iv.r2, iv.r3);
+                    }}
+                    className={`px-2 py-1 rounded border text-[11px] ${
+                      Math.abs(ratio2 - iv.r2) < 0.01 && Math.abs(ratio3 - iv.r3) < 0.01
+                        ? "bg-cyan-500/20 border-cyan-500/40 text-cyan-300"
+                        : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200"
+                    }`}
+                  >
+                    {iv.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <div className="flex justify-between text-[11px] mb-1">
+                  <span className="text-slate-400">LFO Rate</span>
+                  <span className="font-mono-code text-slate-300">{lfoHz.toFixed(2)} Hz</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.05}
+                  max={2.0}
+                  step={0.01}
+                  value={lfoHz}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setLfoHz(v);
+                    synthRef.current?.setLfoRate(v);
+                  }}
+                  className="w-full accent-cyan-400"
+                />
+              </div>
+              <div>
+                <div className="flex justify-between text-[11px] mb-1">
+                  <span className="text-slate-400">Resonance Q</span>
+                  <span className="font-mono-code text-slate-300">{resonanceQ.toFixed(1)}</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.5}
+                  max={7.5}
+                  step={0.1}
+                  value={resonanceQ}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setResonanceQ(v);
+                    synthRef.current?.setFilterQ(v);
+                  }}
+                  className="w-full accent-purple-400"
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <span className="text-slate-400">Synth Gain</span>
+                <span className="font-mono-code text-slate-300">{Math.round(volume * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={0.5}
+                step={0.01}
+                value={volume}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  setVolume(v);
+                  synthRef.current?.setVolume(v);
+                }}
+                className="w-full accent-amber-400"
+              />
+            </div>
           </div>
 
           <div className="text-[11px] font-mono-code text-slate-400 bg-slate-950/70 px-2.5 py-2 rounded-lg border border-slate-800 flex justify-between">
             <span>Cutoff: {Math.round(280 + (creationRate / 100) * 900)} Hz</span>
-            <span>Detune: {Math.round((100 - meshSync) * 0.35)}¢</span>
+            <span>Ratios: {ratio2.toFixed(2)}× / {ratio3.toFixed(1)}×</span>
           </div>
         </div>
 

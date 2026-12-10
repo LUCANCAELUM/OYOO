@@ -4,6 +4,83 @@
  * and average stability) to oscillators and a resonant low-pass filter.
  */
 
+export type HarmonicPresetId =
+  | "codex_144"
+  | "deep_108"
+  | "octave_216"
+  | "pythagorean_432"
+  | "solfeggio_528";
+
+export interface HarmonicPreset {
+  id: HarmonicPresetId;
+  label: string;
+  subtitle: string;
+  baseHz: number;
+  ratio2: number;
+  ratio3: number;
+  lfoHz: number;
+  resonanceQ: number;
+  osc2Type: OscillatorType;
+}
+
+export const HARMONIC_PRESETS: HarmonicPreset[] = [
+  {
+    id: "codex_144",
+    label: "144 Hz",
+    subtitle: "Codex Fifth (3:2 / 2:1)",
+    baseHz: 144,
+    ratio2: 1.5,
+    ratio3: 2.0,
+    lfoHz: 0.18,
+    resonanceQ: 1.8,
+    osc2Type: "triangle",
+  },
+  {
+    id: "deep_108",
+    label: "108 Hz",
+    subtitle: "Deep Drone (4:3 / 2:1)",
+    baseHz: 108,
+    ratio2: 1.333,
+    ratio3: 2.0,
+    lfoHz: 0.12,
+    resonanceQ: 2.4,
+    osc2Type: "sine",
+  },
+  {
+    id: "octave_216",
+    label: "216 Hz",
+    subtitle: "Triad Shimmer (5:4 / 3:2)",
+    baseHz: 216,
+    ratio2: 1.25,
+    ratio3: 1.5,
+    lfoHz: 0.28,
+    resonanceQ: 2.1,
+    osc2Type: "triangle",
+  },
+  {
+    id: "pythagorean_432",
+    label: "432 Hz",
+    subtitle: "Verdi A4 (3:2 / 2:1)",
+    baseHz: 432,
+    ratio2: 1.5,
+    ratio3: 2.0,
+    lfoHz: 0.22,
+    resonanceQ: 1.5,
+    osc2Type: "sine",
+  },
+  {
+    id: "solfeggio_528",
+    label: "528 Hz",
+    subtitle: "Bright Harmonic (5:4 / 2:1)",
+    baseHz: 528,
+    ratio2: 1.25,
+    ratio3: 2.0,
+    lfoHz: 0.34,
+    resonanceQ: 2.8,
+    osc2Type: "triangle",
+  },
+];
+
 export interface SynthTelemetry {
   active: boolean;
   baseHz: number;
@@ -26,6 +103,11 @@ export class CosmicAudioSynth {
 
   private _isPlaying = false;
   private _baseHz = 144;
+  private _ratio2 = 1.5;
+  private _ratio3 = 2.0;
+  private _lfoHz = 0.18;
+  private _resonanceQ = 1.8;
+  private _osc2Type: OscillatorType = "triangle";
   private _volume = 0.18;
 
   get isPlaying(): boolean {
@@ -44,13 +126,18 @@ export class CosmicAudioSynth {
     if (this._isPlaying) return;
 
     const AudioCtx =
-      window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext })
+        .webkitAudioContext;
     if (!AudioCtx) return;
 
     const ctx = new AudioCtx();
     const masterGain = ctx.createGain();
     masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    masterGain.gain.exponentialRampToValueAtTime(Math.max(0.01, volume), ctx.currentTime + 0.6);
+    masterGain.gain.exponentialRampToValueAtTime(
+      Math.max(0.01, volume),
+      ctx.currentTime + 0.6
+    );
 
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 256;
@@ -59,29 +146,29 @@ export class CosmicAudioSynth {
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
     filter.frequency.setValueAtTime(620, ctx.currentTime);
-    filter.Q.setValueAtTime(1.8, ctx.currentTime);
+    filter.Q.setValueAtTime(this._resonanceQ, ctx.currentTime);
 
     const oscRoot = ctx.createOscillator();
     oscRoot.type = "sine";
     oscRoot.frequency.setValueAtTime(baseHz, ctx.currentTime);
 
     const oscFifth = ctx.createOscillator();
-    oscFifth.type = "triangle";
-    oscFifth.frequency.setValueAtTime(baseHz * 1.5, ctx.currentTime);
+    oscFifth.type = this._osc2Type;
+    oscFifth.frequency.setValueAtTime(baseHz * this._ratio2, ctx.currentTime);
 
     const fifthGain = ctx.createGain();
     fifthGain.gain.setValueAtTime(0.28, ctx.currentTime);
 
     const oscOctave = ctx.createOscillator();
     oscOctave.type = "sine";
-    oscOctave.frequency.setValueAtTime(baseHz * 2, ctx.currentTime);
+    oscOctave.frequency.setValueAtTime(baseHz * this._ratio3, ctx.currentTime);
 
     const octaveGain = ctx.createGain();
     octaveGain.gain.setValueAtTime(0.16, ctx.currentTime);
 
     const lfo = ctx.createOscillator();
     lfo.type = "sine";
-    lfo.frequency.setValueAtTime(0.18, ctx.currentTime);
+    lfo.frequency.setValueAtTime(this._lfoHz, ctx.currentTime);
 
     const lfoGain = ctx.createGain();
     lfoGain.gain.setValueAtTime(140, ctx.currentTime);
@@ -126,19 +213,72 @@ export class CosmicAudioSynth {
     return true;
   }
 
+  applyPreset(preset: HarmonicPreset): void {
+    this._baseHz = preset.baseHz;
+    this._ratio2 = preset.ratio2;
+    this._ratio3 = preset.ratio3;
+    this._lfoHz = preset.lfoHz;
+    this._resonanceQ = preset.resonanceQ;
+    this._osc2Type = preset.osc2Type;
+
+    if (!this.ctx || !this._isPlaying) return;
+    const now = this.ctx.currentTime;
+    this.oscRoot?.frequency.setTargetAtTime(preset.baseHz, now, 0.12);
+    if (this.oscFifth) {
+      this.oscFifth.type = preset.osc2Type;
+      this.oscFifth.frequency.setTargetAtTime(
+        preset.baseHz * preset.ratio2,
+        now,
+        0.12
+      );
+    }
+    this.oscOctave?.frequency.setTargetAtTime(
+      preset.baseHz * preset.ratio3,
+      now,
+      0.12
+    );
+    this.lfo?.frequency.setTargetAtTime(preset.lfoHz, now, 0.12);
+    this.filter?.Q.setTargetAtTime(preset.resonanceQ, now, 0.12);
+  }
+
   setBaseFrequency(hz: number): void {
     this._baseHz = hz;
     if (!this.ctx || !this._isPlaying) return;
     const now = this.ctx.currentTime;
     this.oscRoot?.frequency.setTargetAtTime(hz, now, 0.12);
-    this.oscFifth?.frequency.setTargetAtTime(hz * 1.5, now, 0.12);
-    this.oscOctave?.frequency.setTargetAtTime(hz * 2, now, 0.12);
+    this.oscFifth?.frequency.setTargetAtTime(hz * this._ratio2, now, 0.12);
+    this.oscOctave?.frequency.setTargetAtTime(hz * this._ratio3, now, 0.12);
+  }
+
+  setHarmonicRatios(ratio2: number, ratio3: number): void {
+    this._ratio2 = ratio2;
+    this._ratio3 = ratio3;
+    if (!this.ctx || !this._isPlaying) return;
+    const now = this.ctx.currentTime;
+    this.oscFifth?.frequency.setTargetAtTime(this._baseHz * ratio2, now, 0.12);
+    this.oscOctave?.frequency.setTargetAtTime(this._baseHz * ratio3, now, 0.12);
+  }
+
+  setLfoRate(hz: number): void {
+    this._lfoHz = Math.max(0.05, Math.min(2.5, hz));
+    if (!this.ctx || !this._isPlaying) return;
+    this.lfo?.frequency.setTargetAtTime(this._lfoHz, this.ctx.currentTime, 0.12);
+  }
+
+  setFilterQ(q: number): void {
+    this._resonanceQ = Math.max(0.5, Math.min(8.0, q));
+    if (!this.ctx || !this._isPlaying) return;
+    this.filter?.Q.setTargetAtTime(this._resonanceQ, this.ctx.currentTime, 0.12);
   }
 
   setVolume(vol: number): void {
     this._volume = Math.max(0, Math.min(0.6, vol));
     if (!this.ctx || !this.masterGain || !this._isPlaying) return;
-    this.masterGain.gain.setTargetAtTime(Math.max(0.0001, this._volume), this.ctx.currentTime, 0.08);
+    this.masterGain.gain.setTargetAtTime(
+      Math.max(0.0001, this._volume),
+      this.ctx.currentTime,
+      0.08
+    );
   }
 
   updateFromCosmos(params: {
@@ -147,7 +287,11 @@ export class CosmicAudioSynth {
     activeNodes: number;
     avgStability: number;
   }): SynthTelemetry {
-    const cutoffHz = Math.round(280 + (params.creationEnergy / 100) * 900 + (params.avgStability / 100) * 240);
+    const cutoffHz = Math.round(
+      280 +
+        (params.creationEnergy / 100) * 900 +
+        (params.avgStability / 100) * 240
+    );
     const detuneCents = Math.round((100 - params.meshSync) * 0.35);
 
     if (this.ctx && this._isPlaying) {
