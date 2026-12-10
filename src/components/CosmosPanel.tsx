@@ -4,6 +4,7 @@ import { OYOO } from "../oyoo/oyoo";
 import { Node } from "../oyoo/cosmos";
 import { CosmicAudioSynth } from "../oyoo/audioSynth";
 import { CosmicField3D } from "./CosmicField3D";
+import { TelemetryChartD3, TelemetryPoint } from "./TelemetryChartD3";
 
 interface CosmosPanelProps {
   oyoo: OYOO;
@@ -19,6 +20,7 @@ export const CosmosPanel: React.FC<CosmosPanelProps> = ({ oyoo }) => {
   const [meshSync, setMeshSync] = useState(oyoo.cosmos.mesh_sync);
   const [selectedNodeId, setSelectedNodeId] = useState<number | null>(null);
   const [events, setEvents] = useState<string[]>([]);
+  const [telemetryHistory, setTelemetryHistory] = useState<TelemetryPoint[]>([]);
   const [, setTickCounter] = useState(0);
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [baseHz, setBaseHz] = useState(144);
@@ -60,12 +62,28 @@ export const CosmosPanel: React.FC<CosmosPanelProps> = ({ oyoo }) => {
         nodes.length > 0
           ? nodes.reduce((acc, n) => acc + n.stability, 0) / nodes.length
           : 0;
-      synthRef.current?.updateFromCosmos({
+      const synthState = synthRef.current?.updateFromCosmos({
         creationEnergy: oyoo.cosmos.creation_energy,
         meshSync: oyoo.cosmos.mesh_sync,
         activeNodes: nodes.length,
         avgStability: avgStab,
       });
+      const cutoff =
+        synthState?.cutoffHz ??
+        Math.round(
+          280 + (oyoo.cosmos.creation_energy / 100) * 900 + (avgStab / 100) * 240
+        );
+      setTelemetryHistory((prev) => [
+        ...prev.slice(-59),
+        {
+          epoch: oyoo.cosmos.epoch,
+          avgStability: avgStab,
+          creationEnergy: oyoo.cosmos.creation_energy,
+          meshSync: oyoo.cosmos.mesh_sync,
+          synthCutoffHz: cutoff,
+          activeNodes: nodes.length,
+        },
+      ]);
       setTickCounter((c) => c + 1);
     }, 120);
     return () => window.clearInterval(id);
@@ -289,6 +307,8 @@ export const CosmosPanel: React.FC<CosmosPanelProps> = ({ oyoo }) => {
             </span>
           </div>
         </div>
+
+        <TelemetryChartD3 data={telemetryHistory} />
       </div>
 
       <div className="space-y-4">
